@@ -1,16 +1,7 @@
-from Bio import SeqIO
 from pathlib import Path
+from Bio import SeqIO
 
-
-# Initial reference genome database
-ORGANISM_DATABASE = {
-    "NC_000913.3": {
-        "organism": "Escherichia coli",
-        "strain": "K-12 MG1655",
-        "taxid": 511145,
-        "kingdom": "Bacteria"
-    }
-}
+from amr_sentinel.organism_database import ORGANISM_DATABASE
 
 
 def identify_organism(file_path):
@@ -23,7 +14,7 @@ def identify_organism(file_path):
     records = list(SeqIO.parse(file_path, "fasta"))
 
     if not records:
-        raise ValueError("No FASTA records found.")
+        raise ValueError("FASTA file is empty or invalid.")
 
     identified_organisms = []
 
@@ -31,34 +22,29 @@ def identify_organism(file_path):
 
         accession = record.id
 
-        if accession in ORGANISM_DATABASE:
+        if accession not in ORGANISM_DATABASE:
+            return {
+                "identified": False,
+                "message": f"Unknown accession: {accession}"
+            }
 
-            identified_organisms.append(
-                ORGANISM_DATABASE[accession]
-            )
+        organism = ORGANISM_DATABASE[accession]
 
-    if not identified_organisms:
-        return {
-            "identified": False,
-            "message": "Organism not found in reference database."
-        }
+        identified_organisms.append(organism)
 
-    unique_organisms = {
-        item["taxid"]: item
-        for item in identified_organisms
+    unique_taxids = {
+        organism["taxid"] for organism in identified_organisms
     }
 
-    if len(unique_organisms) > 1:
+    if len(unique_taxids) > 1:
         return {
             "identified": False,
-            "message": "Multiple organisms detected in FASTA metadata."
+            "message": "Multiple organisms detected in FASTA file."
         }
-
-    organism = list(unique_organisms.values())[0]
 
     return {
         "identified": True,
-        **organism
+        **identified_organisms[0]
     }
 
 
@@ -66,16 +52,8 @@ if __name__ == "__main__":
 
     result = identify_organism("data/ecoli_k12.fasta")
 
-    print("\n========== ORGANISM IDENTIFICATION ==========")
+    print("\nOrganism Identification")
+    print("-----------------------")
 
-    if result["identified"]:
-
-        print(f"Organism: {result['organism']}")
-        print(f"Strain: {result['strain']}")
-        print(f"Taxonomy ID: {result['taxid']}")
-        print(f"Kingdom: {result['kingdom']}")
-
-    else:
-        print(result["message"])
-
-    print("=============================================")
+    for key, value in result.items():
+        print(f"{key}: {value}")
