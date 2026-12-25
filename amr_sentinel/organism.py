@@ -4,6 +4,24 @@ from Bio import SeqIO
 from amr_sentinel.organism_database import ORGANISM_DATABASE
 
 
+def extract_accession(record_id):
+
+    # Handle standard RefSeq headers such as ref|NC_000913.3|
+    if "|" in record_id:
+
+        parts = record_id.split("|")
+
+        for part in parts:
+            if part in ORGANISM_DATABASE:
+                return part
+
+    # Handle simple headers such as NC_000913.3
+    if record_id in ORGANISM_DATABASE:
+        return record_id
+
+    return None
+
+
 def identify_organism(file_path):
 
     file_path = Path(file_path)
@@ -20,12 +38,12 @@ def identify_organism(file_path):
 
     for record in records:
 
-        accession = record.id
+        accession = extract_accession(record.id)
 
-        if accession not in ORGANISM_DATABASE:
+        if accession is None:
             return {
                 "identified": False,
-                "message": f"Unknown accession: {accession}"
+                "message": f"Unknown accession: {record.id}"
             }
 
         organism = ORGANISM_DATABASE[accession]

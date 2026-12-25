@@ -102,3 +102,16 @@ def test_known_and_unknown_accession(tmp_path):
     result = identify_organism(fasta)
 
     assert result["identified"] is False
+def test_identify_ecoli_with_refseq_header(tmp_path):
+    fasta = tmp_path / "ecoli_refseq.fasta"
+
+    fasta.write_text(
+        ">ref|NC_000913.3| Escherichia coli K-12 MG1655\n"
+        "ATGCGTACGTAG\n"
+    )
+
+    result = identify_organism(fasta)
+
+    assert result["identified"] is True
+    assert result["organism"] == "Escherichia coli"
+    assert result["taxid"] == 511145
