@@ -1,8 +1,10 @@
 from pathlib import Path
+import subprocess
 
 from amr_sentinel.genome import analyse_genome
 from amr_sentinel.qc import analyse_qc
 from amr_sentinel.organism import identify_organism
+from amr_sentinel.amr import run_amrfinder
 from amr_sentinel.report import save_report
 
 
@@ -13,7 +15,6 @@ def main():
     print("      Detect | Predict | Track")
     print("===================================")
 
-    # Ask the user for a genome file
     file_path = input("\nEnter the path to your FASTA file: ").strip()
 
     file_path = Path(file_path)
@@ -25,7 +26,7 @@ def main():
     try:
 
         # Step 1: Identify organism
-        print("\n[1/4] Identifying organism...")
+        print("\n[1/5] Identifying organism...")
 
         organism_result = identify_organism(file_path)
 
@@ -38,7 +39,7 @@ def main():
         print(f"Strain: {organism_result['strain']}")
 
         # Step 2: Analyse genome
-        print("\n[2/4] Analysing genome...")
+        print("\n[2/5] Analysing genome...")
 
         genome_result = analyse_genome(file_path)
 
@@ -48,7 +49,7 @@ def main():
             print(f"Ambiguous bases: {record['ambiguous_bases']}")
 
         # Step 3: Quality control
-        print("\n[3/4] Running quality control...")
+        print("\n[3/5] Running quality control...")
 
         qc_result = analyse_qc(file_path)
 
@@ -57,14 +58,39 @@ def main():
         print(f"N50: {qc_result['n50']} bp")
         print(f"QC GC content: {qc_result['gc_content']:.2f}%")
 
-        # Step 4: Generate analysis report
-        print("\n[4/4] Generating analysis report...")
+        # Step 4: AMR detection
+        print("\n[4/5] Detecting antimicrobial resistance...")
+
+        amrfinder_organism = organism_result["amrfinder_organism"]
+
+        amr_result = run_amrfinder(
+            file_path,
+            amrfinder_organism
+        )
+
+        print(f"AMRFinderPlus completed.")
+        print(f"Total AMR findings: {amr_result['total_hits']}")
+
+        if amr_result["total_hits"] == 0:
+            print("No reportable AMR findings detected.")
+
+        else:
+            for hit in amr_result["hits"]:
+                print(
+                    f"{hit['Element symbol']} | "
+                    f"{hit['Class']} | "
+                    f"{hit['Method']}"
+                )
+
+        # Step 5: Generate report
+        print("\n[5/5] Generating analysis report...")
 
         report_path = save_report(
             organism_result,
             genome_result,
             qc_result,
-            file_path
+            file_path,
+            amr_result
         )
 
         print(f"Report saved to: {report_path}")
@@ -73,7 +99,9 @@ def main():
         print("       ANALYSIS COMPLETED")
         print("===================================")
 
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, RuntimeError,
+            subprocess.CalledProcessError) as error:
+
         print(f"\nERROR: {error}")
 
 
