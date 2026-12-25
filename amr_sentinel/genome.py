@@ -50,7 +50,7 @@ def analyse_genome(file_path):
 
 
 if __name__ == "__main__":
-    results = analyse_genome("data/sample.fasta")
+    results = analyse_genome("data/ecoli_k12.fasta")
 
     for result in results:
         print(f"\nRecord: {result['id']}")
