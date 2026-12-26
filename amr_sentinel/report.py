@@ -73,13 +73,33 @@ def save_report(
         },
 
         "amrfinderplus": {
-            "software_version": amr_result.get(
-                "software_version"
-            ),
-            "database_version": amr_result.get(
-                "database_version"
-            )
-        },
+    "software_version": amr_result.get(
+        "software_version"
+    ),
+
+    "database_version": amr_result.get(
+        "database_version"
+    ),
+
+    "input_files": amr_result.get(
+        "input_files",
+        {}
+    ),
+
+    "annotation_format": amr_result.get(
+        "annotation_format"
+    ),
+
+    "plus_mode": amr_result.get(
+        "plus_mode",
+        False
+    ),
+
+    "threads": amr_result.get(
+        "threads",
+        4
+    )
+},
 
         "knowledge_base": {
             "name": "AMR Sentinel AMR Annotations",

@@ -169,6 +169,52 @@ def test_report_contains_amrfinder_versions(tmp_path, monkeypatch):
     assert report["provenance"]["amrfinderplus"]["database_version"] == "2026-10-29.1"
 
 
+def test_report_contains_amrfinder_analysis_settings(tmp_path, monkeypatch):
+
+    monkeypatch.chdir(tmp_path)
+
+    fasta = create_test_input(tmp_path)
+
+    organism, genome, qc = create_test_results()
+
+    amr_result = {
+        "tool": "AMRFinderPlus",
+        "software_version": "4.2.22",
+        "database_version": "2026-10-29.1",
+        "input_files": {
+            "nucleotide": "ecoli.fasta",
+            "protein": "proteins.faa"
+        },
+        "annotation_format": "prokka",
+        "plus_mode": True,
+        "threads": 8,
+        "total_hits": 0,
+        "hits": [],
+        "interpretations": []
+    }
+
+    report_path = save_report(
+        organism,
+        genome,
+        qc,
+        fasta,
+        amr_result
+    )
+
+    report = json.load(open(report_path, encoding="utf-8"))
+
+    provenance = report["provenance"]["amrfinderplus"]
+
+    assert provenance["input_files"] == {
+        "nucleotide": "ecoli.fasta",
+        "protein": "proteins.faa"
+    }
+
+    assert provenance["annotation_format"] == "prokka"
+    assert provenance["plus_mode"] is True
+    assert provenance["threads"] == 8
+
+
 def test_report_has_schema_version(tmp_path, monkeypatch):
 
     monkeypatch.chdir(tmp_path)

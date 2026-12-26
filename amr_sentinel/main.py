@@ -13,9 +13,43 @@ def main():
     print("      Detect | Predict | Track")
     print("===================================")
 
-    file_path = input("\nEnter the path to your FASTA file: ").strip()
+    file_path = input(
+        "\nEnter the path to your nucleotide FASTA file: "
+    ).strip()
+
+    protein_file = input(
+        "Enter protein FASTA path (press Enter to skip): "
+    ).strip()
+
+    gff_file = input(
+        "Enter GFF annotation path (press Enter to skip): "
+    ).strip()
+
+    annotation_format = None
+
+    if gff_file:
+
+        annotation_format = input(
+            "Enter GFF annotation format "
+            "(genbank, prokka, bakta, etc.): "
+        ).strip()
+
+        if not annotation_format:
+            annotation_format = None
+
+    plus_input = input(
+        "Enable AMRFinderPlus --plus mode? (y/N): "
+    ).strip().lower()
+
+    plus_mode = plus_input in ("y", "yes")
+
+    threads_input = input(
+        "Number of AMRFinderPlus threads (default 4): "
+    ).strip()
 
     try:
+
+        threads = int(threads_input) if threads_input else 4
 
         # Step 1: Organism identification
         print("\n[1/5] Identifying organism...")
@@ -72,20 +106,26 @@ def main():
         amrfinder_organism = organism_result["amrfinder_organism"]
 
         amr_result = run_amrfinder(
-            file_path,
-            amrfinder_organism
+            nucleotide_file=file_path,
+            protein_file=protein_file or None,
+            gff_file=gff_file or None,
+            organism=amrfinder_organism,
+            annotation_format=annotation_format,
+            plus=plus_mode,
+            threads=threads
         )
 
         print("AMRFinderPlus completed.")
         print(f"Total AMR findings: {amr_result['total_hits']}")
+        print(f"Plus mode: {amr_result['plus_mode']}")
+        print(f"Threads: {amr_result['threads']}")
 
-        # Interpret AMR findings using the organism context
+        # Interpret AMR findings using organism context
         interpretations = interpret_amr_hits(
             amr_result["hits"],
             organism_result["organism"]
         )
 
-        # Store interpretations in the AMR result
         amr_result["interpretations"] = interpretations
 
         if amr_result["total_hits"] == 0:
