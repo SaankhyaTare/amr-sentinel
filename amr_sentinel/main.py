@@ -1,11 +1,9 @@
-from pathlib import Path
-import subprocess
-
 from amr_sentinel.genome import analyse_genome
 from amr_sentinel.qc import analyse_qc
 from amr_sentinel.organism import identify_organism
 from amr_sentinel.amr import run_amrfinder
 from amr_sentinel.report import save_report
+from amr_sentinel.amr_interpretation import interpret_amr_hits
 
 
 def main():
@@ -17,15 +15,9 @@ def main():
 
     file_path = input("\nEnter the path to your FASTA file: ").strip()
 
-    file_path = Path(file_path)
-
-    if not file_path.exists():
-        print("\nERROR: File not found.")
-        return
-
     try:
 
-        # Step 1: Identify organism
+        # Step 1: Organism identification
         print("\n[1/5] Identifying organism...")
 
         organism_result = identify_organism(file_path)
@@ -38,15 +30,31 @@ def main():
         print(f"Organism: {organism_result['organism']}")
         print(f"Strain: {organism_result['strain']}")
 
-        # Step 2: Analyse genome
+        # Step 2: Genome analysis
         print("\n[2/5] Analysing genome...")
 
         genome_result = analyse_genome(file_path)
 
-        for record in genome_result:
-            print(f"Genome length: {record['length']} bp")
-            print(f"GC content: {record['gc_content']:.2f}%")
-            print(f"Ambiguous bases: {record['ambiguous_bases']}")
+        total_length = sum(
+            record["length"] for record in genome_result
+        )
+
+        total_ambiguous = sum(
+            record["ambiguous_bases"] for record in genome_result
+        )
+
+        if total_length == 0:
+            print("Genome analysis failed: empty genome.")
+            return
+
+        total_gc = sum(
+            record["gc_content"] * record["length"]
+            for record in genome_result
+        ) / total_length
+
+        print(f"Genome length: {total_length} bp")
+        print(f"GC content: {total_gc:.2f}%")
+        print(f"Ambiguous bases: {total_ambiguous}")
 
         # Step 3: Quality control
         print("\n[3/5] Running quality control...")
@@ -58,7 +66,7 @@ def main():
         print(f"N50: {qc_result['n50']} bp")
         print(f"QC GC content: {qc_result['gc_content']:.2f}%")
 
-        # Step 4: AMR detection
+        # Step 4: AMR detection and interpretation
         print("\n[4/5] Detecting antimicrobial resistance...")
 
         amrfinder_organism = organism_result["amrfinder_organism"]
@@ -68,21 +76,59 @@ def main():
             amrfinder_organism
         )
 
-        print(f"AMRFinderPlus completed.")
+        print("AMRFinderPlus completed.")
         print(f"Total AMR findings: {amr_result['total_hits']}")
 
+        # Interpret AMR findings using the organism context
+        interpretations = interpret_amr_hits(
+            amr_result["hits"],
+            organism_result["organism"]
+        )
+
+        # Store interpretations in the AMR result
+        amr_result["interpretations"] = interpretations
+
         if amr_result["total_hits"] == 0:
+
             print("No reportable AMR findings detected.")
 
         else:
-            for hit in amr_result["hits"]:
+
+            for interpretation in interpretations:
+
+                print("\n-----------------------------------")
+
                 print(
-                    f"{hit['Element symbol']} | "
-                    f"{hit['Class']} | "
-                    f"{hit['Method']}"
+                    f"Finding: "
+                    f"{interpretation['detected_element']}"
                 )
 
-        # Step 5: Generate report
+                print(
+                    f"Mechanism: "
+                    f"{interpretation['mechanism']}"
+                )
+
+                print(
+                    f"Description: "
+                    f"{interpretation['description']}"
+                )
+
+                print(
+                    f"Detection method: "
+                    f"{interpretation['detection_method']}"
+                )
+
+                print(
+                    f"Interpretation status: "
+                    f"{interpretation['interpretation_status']}"
+                )
+
+                print(
+                    f"Limitations: "
+                    f"{interpretation['interpretation_limit']}"
+                )
+
+        # Step 5: Generate analysis report
         print("\n[5/5] Generating analysis report...")
 
         report_path = save_report(
@@ -99,10 +145,17 @@ def main():
         print("       ANALYSIS COMPLETED")
         print("===================================")
 
-    except (ValueError, OSError, RuntimeError,
-            subprocess.CalledProcessError) as error:
+    except FileNotFoundError as error:
 
-        print(f"\nERROR: {error}")
+        print(f"\nFile error: {error}")
+
+    except RuntimeError as error:
+
+        print(f"\nExecution error: {error}")
+
+    except ValueError as error:
+
+        print(f"\nData error: {error}")
 
 
 if __name__ == "__main__":
