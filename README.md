@@ -1,30 +1,329 @@
-
 # AMR Sentinel
 
-An open-source, multi-organism antimicrobial
-resistance intelligence platform.
+**Detect | Predict | Track**
+
+An open-source, modular, multi-organism antimicrobial resistance intelligence platform.
+
+AMR Sentinel aims to help researchers analyse bacterial genomes, identify antimicrobial resistance determinants, interpret genomic evidence, and eventually investigate resistance evolution and spread.
+
+> **Development status:** Early development — DETECT is currently implemented as a working prototype. PREDICT and TRACK are planned.
+
+---
 
 ## Vision
 
-AMR Sentinel aims to provide an extensible
-computational platform for:
+Antimicrobial resistance (AMR) is a growing global public health challenge.
 
-- Detection of antimicrobial resistance determinants.
-- Genomic antimicrobial susceptibility prediction.
-- Tracking resistance evolution and spread.
+AMR Sentinel aims to provide an extensible bioinformatics platform for:
 
-## Development Status
+- **DETECT:** Identify antimicrobial resistance genes and mutations in bacterial genomes.
+- **PREDICT:** Develop genomic antimicrobial susceptibility prediction models using appropriate genomic and phenotypic data.
+- **TRACK:** Investigate resistance evolution and changes across bacterial isolates and populations.
 
-Early development.
+The long-term goal is to bring these capabilities together in a reproducible, organism-aware analytical framework.
+
+---
+
+## Current Features
+
+The current DETECT prototype includes:
+
+- Multi-organism identification using reference sequence accessions.
+- Genome analysis using Biopython.
+- GC content and ambiguous base calculations.
+- Genome quality control, including contig count and N50.
+- AMR detection using NCBI AMRFinderPlus.
+- Nucleotide FASTA input.
+- Optional protein FASTA and GFF annotation inputs.
+- Optional AMRFinderPlus extended (`--plus`) mode.
+- Configurable AMRFinderPlus thread count.
+- Organism-aware AMR interpretation.
+- Evidence classification for AMRFinderPlus detection methods.
+- Knowledge-base-driven annotations.
+- Structured JSON analysis reports.
+- SHA-256 input file checksums.
+- Software and database version tracking.
+- Automated tests using pytest.
+
+---
 
 ## Architecture
 
-Modular and organism-aware.
+AMR Sentinel follows a modular Python architecture.
 
-## Technology
+| Module | Responsibility |
+|---|---|
+| `genome.py` | Genome sequence analysis |
+| `qc.py` | Genome quality control |
+| `organism.py` | Organism identification |
+| `organism_database.py` | Organism reference mapping |
+| `amr.py` | AMRFinderPlus integration |
+| `amr_interpretation.py` | Evidence classification and AMR interpretation |
+| `report.py` | Structured JSON reports and provenance |
+| `main.py` | Interactive analysis pipeline |
+
+### Knowledge Base
+
+The project maintains an organism-aware AMR annotation knowledge base:
+
+`knowledge_base/amr_annotations.json`
+
+It stores information such as:
+
+- Resistance determinant identifiers.
+- Resistance mechanisms.
+- Descriptions.
+- Organism applicability.
+- Evidence classifications.
+- Interpretation limitations.
+- Scientific references.
+
+Annotations are provisional and should not be treated as independently clinically validated interpretations.
+
+---
+
+## Technology Stack
 
 - Python
 - Biopython
-- Snakemake
-- Machine Learning
-- Genomic Analysis
+- NCBI AMRFinderPlus
+- JSON
+- pytest
+- Conda / Bioconda
+
+Planned technologies include Snakemake and machine-learning frameworks.
+
+---
+
+## Installation
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/SaankhyaTare/amr-sentinel.git
+
+cd amr-sentinel
+```
+
+### 2. Create a Conda environment
+
+AMRFinderPlus is an external bioinformatics application and must be installed separately from the Python dependencies.
+
+Using Conda:
+
+```bash
+conda create -n amr-sentinel -c conda-forge -c bioconda python=3.12 biopython ncbi-amrfinderplus pytest
+```
+
+Activate the environment:
+
+```bash
+conda activate amr-sentinel
+```
+
+### 3. Install Python dependencies
+
+For normal usage:
+
+```bash
+pip install -r requirements.txt
+```
+
+For development and testing:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+### 4. Initialize the AMRFinderPlus database
+
+```bash
+amrfinder_update
+```
+
+Check the installation:
+
+```bash
+amrfinder --database_version
+```
+
+---
+
+## Usage
+
+Run AMR Sentinel from the repository root:
+
+```bash
+python -m amr_sentinel.main
+```
+
+The interactive pipeline requests:
+
+1. Nucleotide FASTA file.
+2. Optional protein FASTA file.
+3. Optional GFF annotation file.
+4. Optional AMRFinderPlus extended mode.
+5. Number of analysis threads.
+
+### Example
+
+```text
+===================================
+          AMR SENTINEL
+      Detect | Predict | Track
+===================================
+
+Enter the path to your nucleotide FASTA file:
+data/klebsiella_pneumoniae.fasta
+
+Enter protein FASTA path (press Enter to skip):
+
+Enter GFF annotation path (press Enter to skip):
+
+Enable AMRFinderPlus --plus mode? (y/N): n
+
+Number of AMRFinderPlus threads (default 4):
+```
+
+The pipeline then performs organism identification, genome analysis, quality control, AMR detection, interpretation, and report generation.
+
+---
+
+## Example Analysis
+
+Example results from a *Klebsiella pneumoniae* reference genome:
+
+| Metric | Result |
+|---|---:|
+| Genome length | 5,315,120 bp |
+| GC content | 57.48% |
+| Contigs | 1 |
+| N50 | 5,315,120 bp |
+| AMR findings | 5 |
+
+Example detected determinants:
+
+- `blaSHV-11`
+- `gyrA_S83Y`
+- `oqxA`
+- `oqxB`
+- `fosA`
+
+Each finding is accompanied by its detection method, interpretation, and relevant limitations.
+
+These results demonstrate genomic determinant detection, not a validated clinical antimicrobial susceptibility prediction.
+
+---
+
+## Reports and Reproducibility
+
+AMR Sentinel generates structured JSON reports in the `reports/` directory.
+
+Reports contain:
+
+- Organism identification.
+- Genome analysis results.
+- Quality control metrics.
+- AMRFinderPlus findings.
+- Evidence-aware interpretations.
+- AMR Sentinel version.
+- Report schema version.
+- UTC analysis timestamp.
+- Input file SHA-256 checksum.
+- AMRFinderPlus software and database versions.
+- Analysis configuration and input files.
+- Knowledge base version.
+
+This provenance information helps make analyses traceable and reproducible.
+
+---
+
+## Scientific Limitations
+
+AMR Sentinel is an early-stage research prototype.
+
+Important considerations:
+
+- Detection of an AMR gene does not automatically establish clinical resistance.
+- Gene expression, genetic context, mutations, and other biological factors can influence resistance.
+- Partial sequence matches may reflect incomplete assemblies.
+- Exact sequence matches do not independently establish gene functionality or expression.
+- Resistance interpretation must account for organism-specific biology.
+- Clinical susceptibility predictions require appropriate validation against phenotypic antimicrobial susceptibility testing data.
+
+AMR Sentinel is not intended for clinical diagnostic use.
+
+---
+
+## Development Roadmap
+
+### DETECT — In Progress
+
+- [x] Genome analysis.
+- [x] Genome quality control.
+- [x] Organism identification.
+- [x] AMRFinderPlus integration.
+- [x] Organism-aware interpretation.
+- [x] Evidence classification.
+- [x] Knowledge base.
+- [x] Reproducible JSON reports.
+- [ ] Expand organism coverage.
+- [ ] Expand and curate resistance annotations.
+- [ ] Improve validation using additional reference datasets.
+
+### PREDICT — Planned
+
+- [ ] Integrate genomic and phenotypic AST datasets.
+- [ ] Develop organism-specific susceptibility prediction models.
+- [ ] Evaluate models using appropriate lineage-aware validation.
+- [ ] Report prediction confidence and limitations.
+
+### TRACK — Planned
+
+- [ ] Compare genomic resistance profiles across isolates.
+- [ ] Investigate resistance changes over time.
+- [ ] Integrate phylogenetic analysis.
+- [ ] Explore population-level resistance surveillance.
+
+---
+
+## Testing
+
+Run the automated test suite:
+
+```bash
+python -m pytest
+```
+
+The current development suite contains 59 passing tests.
+
+---
+
+## Contributing
+
+Contributions, suggestions, and scientific feedback are welcome.
+
+Areas of interest include:
+
+- Bioinformatics pipeline development.
+- AMR database integration.
+- Organism-specific resistance interpretation.
+- Genome quality control.
+- Reproducibility and testing.
+- Machine learning for antimicrobial susceptibility prediction.
+
+Please open an issue to discuss substantial changes before submitting a pull request.
+
+---
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+
+---
+
+## Project Status
+
+AMR Sentinel is actively being developed as an open-source bioinformatics research project.
+
+**Detect first. Predict responsibly. Track resistance evolution.**
