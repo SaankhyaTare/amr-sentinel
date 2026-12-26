@@ -1,11 +1,25 @@
 import json
+import hashlib
 
+import pytest
+
+from amr_sentinel import __version__
 from amr_sentinel.report import save_report
 
 
-def test_save_report(tmp_path, monkeypatch):
+def create_test_input(tmp_path):
 
-    monkeypatch.chdir(tmp_path)
+    fasta = tmp_path / "ecoli.fasta"
+
+    fasta.write_text(
+        ">test_genome\nATGCATGC\n",
+        encoding="utf-8"
+    )
+
+    return fasta
+
+
+def create_test_results():
 
     organism_result = {
         "identified": True,
@@ -16,23 +30,34 @@ def test_save_report(tmp_path, monkeypatch):
     genome_result = [
         {
             "id": "NC_000913.3",
-            "length": 4641652,
-            "gc_content": 50.79,
+            "length": 8,
+            "gc_content": 50.0,
             "ambiguous_bases": 0
         }
     ]
 
     qc_result = {
-        "total_length": 4641652,
+        "total_length": 8,
         "contig_count": 1,
-        "n50": 4641652
+        "n50": 8
     }
 
+    return organism_result, genome_result, qc_result
+
+
+def test_save_report(tmp_path, monkeypatch):
+
+    monkeypatch.chdir(tmp_path)
+
+    fasta = create_test_input(tmp_path)
+
+    organism, genome, qc = create_test_results()
+
     report_path = save_report(
-        organism_result,
-        genome_result,
-        qc_result,
-        "data/ecoli_k12.fasta"
+        organism,
+        genome,
+        qc,
+        fasta
     )
 
     assert report_path.exists()
@@ -42,4 +67,139 @@ def test_save_report(tmp_path, monkeypatch):
 
     assert report["program"] == "AMR Sentinel"
     assert report["organism"]["organism"] == "Escherichia coli"
-    assert report["quality_control"]["n50"] == 4641652
+    assert report["quality_control"]["n50"] == 8
+
+
+def test_report_contains_software_version(tmp_path, monkeypatch):
+
+    monkeypatch.chdir(tmp_path)
+
+    fasta = create_test_input(tmp_path)
+
+    organism, genome, qc = create_test_results()
+
+    report_path = save_report(
+        organism,
+        genome,
+        qc,
+        fasta
+    )
+
+    report = json.load(open(report_path, encoding="utf-8"))
+
+    assert report["provenance"]["amr_sentinel_version"] == __version__
+
+
+def test_report_contains_sha256_checksum(tmp_path, monkeypatch):
+
+    monkeypatch.chdir(tmp_path)
+
+    fasta = create_test_input(tmp_path)
+
+    organism, genome, qc = create_test_results()
+
+    report_path = save_report(
+        organism,
+        genome,
+        qc,
+        fasta
+    )
+
+    report = json.load(open(report_path, encoding="utf-8"))
+
+    expected_hash = hashlib.sha256(
+        fasta.read_bytes()
+    ).hexdigest()
+
+    assert report["provenance"]["input_file"]["sha256"] == expected_hash
+
+
+def test_report_contains_knowledge_base_version(tmp_path, monkeypatch):
+
+    monkeypatch.chdir(tmp_path)
+
+    fasta = create_test_input(tmp_path)
+
+    organism, genome, qc = create_test_results()
+
+    report_path = save_report(
+        organism,
+        genome,
+        qc,
+        fasta
+    )
+
+    report = json.load(open(report_path, encoding="utf-8"))
+
+    assert (
+        report["provenance"]["knowledge_base"]["version"]
+        == "0.1.3"
+    )
+
+
+def test_report_contains_amrfinder_versions(tmp_path, monkeypatch):
+
+    monkeypatch.chdir(tmp_path)
+
+    fasta = create_test_input(tmp_path)
+
+    organism, genome, qc = create_test_results()
+
+    amr_result = {
+        "tool": "AMRFinderPlus",
+        "software_version": "4.2.22",
+        "database_version": "2026-10-29.1",
+        "total_hits": 0,
+        "hits": [],
+        "interpretations": []
+    }
+
+    report_path = save_report(
+        organism,
+        genome,
+        qc,
+        fasta,
+        amr_result
+    )
+
+    report = json.load(open(report_path, encoding="utf-8"))
+
+    assert report["provenance"]["amrfinderplus"]["software_version"] == "4.2.22"
+
+    assert report["provenance"]["amrfinderplus"]["database_version"] == "2026-10-29.1"
+
+
+def test_report_has_schema_version(tmp_path, monkeypatch):
+
+    monkeypatch.chdir(tmp_path)
+
+    fasta = create_test_input(tmp_path)
+
+    organism, genome, qc = create_test_results()
+
+    report_path = save_report(
+        organism,
+        genome,
+        qc,
+        fasta
+    )
+
+    report = json.load(open(report_path, encoding="utf-8"))
+
+    assert report["report_version"] == "1.1"
+    assert report["provenance"]["report_schema_version"] == "1.1"
+
+
+def test_report_rejects_missing_input(tmp_path):
+
+    organism, genome, qc = create_test_results()
+
+    missing_file = tmp_path / "missing.fasta"
+
+    with pytest.raises(FileNotFoundError):
+        save_report(
+            organism,
+            genome,
+            qc,
+            missing_file
+        )
