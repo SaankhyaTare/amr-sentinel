@@ -236,6 +236,99 @@ def test_report_has_schema_version(tmp_path, monkeypatch):
     assert report["provenance"]["report_schema_version"] == "1.1"
 
 
+@pytest.mark.parametrize(
+    "organism_name,strain,amrfinder_group",
+    [
+        (
+            "Klebsiella pneumoniae",
+            "MGH 78578",
+            "Klebsiella_pneumoniae"
+        ),
+        (
+            "Staphylococcus aureus",
+            "NCTC 8325",
+            "Staphylococcus_aureus"
+        ),
+        (
+            "Salmonella enterica",
+            "serovar Typhimurium LT2",
+            "Salmonella"
+        ),
+        (
+            "Escherichia coli",
+            "K-12 MG1655",
+            "Escherichia"
+        )
+    ]
+)
+def test_report_supports_all_configured_organisms(
+    tmp_path,
+    monkeypatch,
+    organism_name,
+    strain,
+    amrfinder_group
+):
+
+    monkeypatch.chdir(tmp_path)
+
+    fasta = create_test_input(tmp_path)
+
+    _, genome, qc = create_test_results()
+
+    organism = {
+        "identified": True,
+        "organism": organism_name,
+        "strain": strain,
+        "kingdom": "Bacteria",
+        "amrfinder_organism": amrfinder_group
+    }
+
+    amr_result = {
+        "tool": "AMRFinderPlus",
+        "software_version": "4.2.22",
+        "database_version": "2026-10-29.1",
+        "organism_group": amrfinder_group,
+        "input_files": {
+            "nucleotide": str(fasta)
+        },
+        "annotation_format": None,
+        "plus_mode": False,
+        "threads": 4,
+        "total_hits": 0,
+        "hits": [],
+        "interpretations": []
+    }
+
+    report_path = save_report(
+        organism,
+        genome,
+        qc,
+        fasta,
+        amr_result
+    )
+
+    report = json.loads(
+        report_path.read_text(encoding="utf-8")
+    )
+
+    assert report["organism"]["organism"] == organism_name
+    assert report["organism"]["strain"] == strain
+
+    assert "provenance" in report
+    assert "genome_analysis" in report
+    assert "quality_control" in report
+    assert "amr_detection" in report
+
+    provenance = report["provenance"]
+    amrfinder = provenance["amrfinderplus"]
+
+    assert amrfinder["software_version"] == "4.2.22"
+    assert amrfinder["database_version"] == "2026-10-29.1"
+    assert amrfinder["threads"] == 4
+
+    assert report["amr_detection"]["total_hits"] == 0
+
+
 def test_report_rejects_missing_input(tmp_path):
 
     organism, genome, qc = create_test_results()
