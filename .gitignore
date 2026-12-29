@@ -9,9 +9,11 @@ venv/
 # Pytest cache
 .pytest_cache/
 
-# Generated analysis reports
-reports/*.json
-reports/*.tsv
+# Generated analysis reports and QUAST output
+/reports/
+
+# Downloaded real-world research datasets
+/data/real_world/
 
 # Temporary files
 *.log

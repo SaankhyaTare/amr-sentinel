@@ -1,5 +1,6 @@
 from amr_sentinel.genome import analyse_genome
 from amr_sentinel.qc import analyse_qc
+from amr_sentinel.assembly_qc import run_quast
 from amr_sentinel.organism import identify_organism
 from amr_sentinel.amr import run_amrfinder
 from amr_sentinel.report import save_report
@@ -28,14 +29,10 @@ def main():
     annotation_format = None
 
     if gff_file:
-
         annotation_format = input(
             "Enter GFF annotation format "
             "(genbank, prokka, bakta, etc.): "
-        ).strip()
-
-        if not annotation_format:
-            annotation_format = None
+        ).strip() or None
 
     plus_input = input(
         "Enable AMRFinderPlus --plus mode? (y/N): "
@@ -48,11 +45,13 @@ def main():
     ).strip()
 
     try:
-
         threads = int(threads_input) if threads_input else 4
 
+        if threads < 1:
+            raise ValueError("Thread count must be at least 1.")
+
         # Step 1: Organism identification
-        print("\n[1/5] Identifying organism...")
+        print("\n[1/6] Identifying organism...")
 
         organism_result = identify_organism(file_path)
 
@@ -65,7 +64,7 @@ def main():
         print(f"Strain: {organism_result['strain']}")
 
         # Step 2: Genome analysis
-        print("\n[2/5] Analysing genome...")
+        print("\n[2/6] Analysing genome...")
 
         genome_result = analyse_genome(file_path)
 
@@ -90,8 +89,8 @@ def main():
         print(f"GC content: {total_gc:.2f}%")
         print(f"Ambiguous bases: {total_ambiguous}")
 
-        # Step 3: Quality control
-        print("\n[3/5] Running quality control...")
+        # Step 3: Existing lightweight QC
+        print("\n[3/6] Running basic quality control...")
 
         qc_result = analyse_qc(file_path)
 
@@ -100,8 +99,28 @@ def main():
         print(f"N50: {qc_result['n50']} bp")
         print(f"QC GC content: {qc_result['gc_content']:.2f}%")
 
-        # Step 4: AMR detection and interpretation
-        print("\n[4/5] Detecting antimicrobial resistance...")
+        # Step 4: QUAST assembly assessment
+        print("\n[4/6] Running QUAST assembly assessment...")
+
+        assembly_quality_result = run_quast(
+            file_path,
+            threads=threads,
+        )
+
+        if assembly_quality_result["status"] == "completed":
+            print(
+                "QUAST completed. "
+                f"Version: {assembly_quality_result['version']}"
+            )
+            print(
+                "QUAST report: "
+                f"{assembly_quality_result['report_file']}"
+            )
+        else:
+            print("QUAST skipped:", assembly_quality_result["message"])
+
+        # Step 5: AMR detection and interpretation
+        print("\n[5/6] Detecting antimicrobial resistance...")
 
         amrfinder_organism = organism_result["amrfinder_organism"]
 
@@ -120,7 +139,6 @@ def main():
         print(f"Plus mode: {amr_result['plus_mode']}")
         print(f"Threads: {amr_result['threads']}")
 
-        # Interpret AMR findings using organism context
         interpretations = interpret_amr_hits(
             amr_result["hits"],
             organism_result["organism"]
@@ -129,54 +147,36 @@ def main():
         amr_result["interpretations"] = interpretations
 
         if amr_result["total_hits"] == 0:
-
             print("No reportable AMR findings detected.")
-
         else:
-
             for interpretation in interpretations:
-
                 print("\n-----------------------------------")
-
-                print(
-                    f"Finding: "
-                    f"{interpretation['detected_element']}"
-                )
-
-                print(
-                    f"Mechanism: "
-                    f"{interpretation['mechanism']}"
-                )
-
-                print(
-                    f"Description: "
-                    f"{interpretation['description']}"
-                )
-
+                print(f"Finding: {interpretation['detected_element']}")
+                print(f"Mechanism: {interpretation['mechanism']}")
+                print(f"Description: {interpretation['description']}")
                 print(
                     f"Detection method: "
                     f"{interpretation['detection_method']}"
                 )
-
                 print(
                     f"Interpretation status: "
                     f"{interpretation['interpretation_status']}"
                 )
-
                 print(
                     f"Limitations: "
                     f"{interpretation['interpretation_limit']}"
                 )
 
-        # Step 5: Generate analysis report
-        print("\n[5/5] Generating analysis report...")
+        # Step 6: Generate report
+        print("\n[6/6] Generating analysis report...")
 
         report_path = save_report(
             organism_result,
             genome_result,
             qc_result,
             file_path,
-            amr_result
+            amr_result,
+            assembly_quality_result=assembly_quality_result,
         )
 
         print(f"Report saved to: {report_path}")
@@ -186,15 +186,12 @@ def main():
         print("===================================")
 
     except FileNotFoundError as error:
-
         print(f"\nFile error: {error}")
 
     except RuntimeError as error:
-
         print(f"\nExecution error: {error}")
 
     except ValueError as error:
-
         print(f"\nData error: {error}")
 
 

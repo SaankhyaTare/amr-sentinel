@@ -32,6 +32,8 @@ The current DETECT prototype includes:
 - Genome analysis using Biopython.
 - GC content and ambiguous base calculations.
 - Genome quality control, including contig count and N50.
+- Assembly quality assessment using QUAST.
+- QUAST metrics, version tracking, and structured assembly assessment results.
 - AMR detection using NCBI AMRFinderPlus.
 - Nucleotide FASTA input.
 - Optional protein FASTA and GFF annotation inputs.
@@ -54,7 +56,8 @@ AMR Sentinel follows a modular Python architecture.
 | Module | Responsibility |
 |---|---|
 | `genome.py` | Genome sequence analysis |
-| `qc.py` | Genome quality control |
+| `qc.py` | Basic genome quality control |
+| `assembly_qc.py` | QUAST assembly quality assessment |
 | `organism.py` | Organism identification |
 | `organism_database.py` | Organism reference mapping |
 | `amr.py` | AMRFinderPlus integration |
@@ -87,6 +90,7 @@ Annotations are provisional and should not be treated as independently clinicall
 - Python
 - Biopython
 - NCBI AMRFinderPlus
+- QUAST
 - JSON
 - pytest
 - Conda / Bioconda
@@ -147,6 +151,26 @@ Check the installation:
 amrfinder --database_version
 ```
 
+### 5. Install QUAST
+
+QUAST is used for genome assembly quality assessment.
+
+To avoid potential Python dependency conflicts with AMRFinderPlus, QUAST can be installed in a separate Conda environment.
+
+Create the environment:
+
+```bash
+conda create -n quast -c conda-forge -c bioconda python=3.11 quast
+```
+
+Verify the installation:
+
+```bash
+conda run -n quast quast.py --version
+```
+
+AMR Sentinel automatically checks common Conda environment locations for QUAST. It can also use a QUAST executable available through the active environment's PATH.
+
 ---
 
 ## Usage
@@ -162,8 +186,9 @@ The interactive pipeline requests:
 1. Nucleotide FASTA file.
 2. Optional protein FASTA file.
 3. Optional GFF annotation file.
-4. Optional AMRFinderPlus extended mode.
-5. Number of analysis threads.
+4. Optional annotation format, when applicable.
+5. Optional AMRFinderPlus extended mode.
+6. Number of AMRFinderPlus threads.
 
 ### Example
 
@@ -185,7 +210,14 @@ Enable AMRFinderPlus --plus mode? (y/N): n
 Number of AMRFinderPlus threads (default 4):
 ```
 
-The pipeline then performs organism identification, genome analysis, quality control, AMR detection, interpretation, and report generation.
+The pipeline performs six stages:
+
+1. Organism identification.
+2. Genome analysis.
+3. Basic genome quality control.
+4. QUAST assembly quality assessment.
+5. AMR detection and interpretation using AMRFinderPlus.
+6. Structured JSON report generation.
 
 ---
 
@@ -211,7 +243,20 @@ Example detected determinants:
 
 Each finding is accompanied by its detection method, interpretation, and relevant limitations.
 
-These results demonstrate genomic determinant detection, not a validated clinical antimicrobial susceptibility prediction.
+Example QUAST assembly metrics:
+
+| Metric | Result |
+|---|---:|
+| QUAST version | 5.2.0 |
+| Contigs | 1 |
+| Total assembly length | 5,315,120 bp |
+| Largest contig | 5,315,120 bp |
+| N50 | 5,315,120 bp |
+| N90 | 5,315,120 bp |
+| GC content | 57.48% |
+| Ambiguous bases per 100 kbp | 0.00 |
+
+These results demonstrate genomic determinant detection and assembly assessment, not a validated clinical antimicrobial susceptibility prediction.
 
 ---
 
@@ -223,7 +268,9 @@ Reports contain:
 
 - Organism identification.
 - Genome analysis results.
-- Quality control metrics.
+- Basic quality control metrics.
+- QUAST assembly quality metrics.
+- QUAST software version and execution status.
 - AMRFinderPlus findings.
 - Evidence-aware interpretations.
 - AMR Sentinel version.
@@ -249,6 +296,8 @@ Important considerations:
 - Partial sequence matches may reflect incomplete assemblies.
 - Exact sequence matches do not independently establish gene functionality or expression.
 - Resistance interpretation must account for organism-specific biology.
+- QUAST assembly statistics assess assembly characteristics but do not independently establish assembly correctness or biological validity.
+- Reference-based assembly evaluation requires an appropriate reference genome.
 - Clinical susceptibility predictions require appropriate validation against phenotypic antimicrobial susceptibility testing data.
 
 AMR Sentinel is not intended for clinical diagnostic use.
@@ -261,6 +310,7 @@ AMR Sentinel is not intended for clinical diagnostic use.
 
 - [x] Genome analysis.
 - [x] Genome quality control.
+- [x] QUAST assembly quality assessment.
 - [x] Organism identification.
 - [x] AMRFinderPlus integration.
 - [x] Organism-aware interpretation.
@@ -280,50 +330,23 @@ AMR Sentinel is not intended for clinical diagnostic use.
 
 ### TRACK — Planned
 
-- [ ] Compare genomic resistance profiles across isolates.
-- [ ] Investigate resistance changes over time.
-- [ ] Integrate phylogenetic analysis.
-- [ ] Explore population-level resistance surveillance.
+- [ ] Investigate longitudinal resistance changes.
+- [ ] Compare resistance determinants across isolates.
+- [ ] Explore genomic epidemiology and population-level resistance patterns.
+- [ ] Incorporate appropriate evolutionary and phylogenetic analyses.
 
 ---
 
 ## Testing
 
-Run the automated test suite:
+Run the automated test suite from the repository root:
 
 ```bash
-python -m pytest
+python -m pytest -q
 ```
-
-The current development suite contains 59 passing tests.
-
----
-
-## Contributing
-
-Contributions, suggestions, and scientific feedback are welcome.
-
-Areas of interest include:
-
-- Bioinformatics pipeline development.
-- AMR database integration.
-- Organism-specific resistance interpretation.
-- Genome quality control.
-- Reproducibility and testing.
-- Machine learning for antimicrobial susceptibility prediction.
-
-Please open an issue to discuss substantial changes before submitting a pull request.
 
 ---
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
-
----
-
-## Project Status
-
-AMR Sentinel is actively being developed as an open-source bioinformatics research project.
-
-**Detect first. Predict responsibly. Track resistance evolution.**
+This project is licensed under the MIT License. See `LICENSE` for details.
