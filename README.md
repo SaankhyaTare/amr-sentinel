@@ -290,6 +290,11 @@ review thresholds. API callers can supply study-specific thresholds through
 `save_report(..., assembly_thresholds=...)`. See
 [assembly interpretation](docs/assembly_interpretation.md) for details.
 
+Validate report structure and provenance with
+`python -m amr_sentinel.report_validation path/to/report.json`.
+See [report validation](docs/report_validation.md) for supported schemas
+and exit codes.
+
 ---
 
 ## Scientific Limitations
