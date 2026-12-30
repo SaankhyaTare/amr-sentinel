@@ -58,6 +58,7 @@ AMR Sentinel follows a modular Python architecture.
 | `genome.py` | Genome sequence analysis |
 | `qc.py` | Basic genome quality control |
 | `assembly_qc.py` | QUAST assembly quality assessment |
+| `assembly_interpretation.py` | Aggregate assembly metric interpretation |
 | `organism.py` | Organism identification |
 | `organism_database.py` | Organism reference mapping |
 | `amr.py` | AMRFinderPlus integration |
@@ -271,6 +272,7 @@ Reports contain:
 - Basic quality control metrics.
 - QUAST assembly quality metrics.
 - QUAST software version and execution status.
+- Aggregate assembly interpretation, including metric issues and limitations.
 - AMRFinderPlus findings.
 - Evidence-aware interpretations.
 - AMR Sentinel version.
@@ -282,6 +284,11 @@ Reports contain:
 - Knowledge base version.
 
 This provenance information helps make analyses traceable and reproducible.
+
+Report schema 1.3 adds `assembly_interpretation`. The CLI applies no default
+review thresholds. API callers can supply study-specific thresholds through
+`save_report(..., assembly_thresholds=...)`. See
+[assembly interpretation](docs/assembly_interpretation.md) for details.
 
 ---
 

@@ -1,6 +1,7 @@
 from amr_sentinel.genome import analyse_genome
 from amr_sentinel.qc import analyse_qc
 from amr_sentinel.assembly_qc import run_quast
+from amr_sentinel.assembly_interpretation import interpret_assembly_quality
 from amr_sentinel.organism import identify_organism
 from amr_sentinel.amr import run_amrfinder
 from amr_sentinel.report import save_report
@@ -102,10 +103,14 @@ def main():
         # Step 4: QUAST assembly assessment
         print("\n[4/6] Running QUAST assembly assessment...")
 
-        assembly_quality_result = run_quast(
-            file_path,
-            threads=threads,
-        )
+        try:
+            assembly_quality_result = run_quast(
+                file_path,
+                threads=threads,
+            )
+        except (OSError, RuntimeError) as error:
+            print(f"Assembly quality assessment failed: {error}")
+            return
 
         if assembly_quality_result["status"] == "completed":
             print(
@@ -118,6 +123,11 @@ def main():
             )
         else:
             print("QUAST skipped:", assembly_quality_result["message"])
+
+        assembly_interpretation = interpret_assembly_quality(assembly_quality_result)
+        print(f"Assembly interpretation: {assembly_interpretation['status']}")
+        for warning in assembly_interpretation["warnings"]:
+            print(f"Review {warning['metric']}: {warning['rationale']}")
 
         # Step 5: AMR detection and interpretation
         print("\n[5/6] Detecting antimicrobial resistance...")

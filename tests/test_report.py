@@ -232,8 +232,8 @@ def test_report_has_schema_version(tmp_path, monkeypatch):
 
     report = json.load(open(report_path, encoding="utf-8"))
 
-    assert report["report_version"] == "1.2"
-    assert report["provenance"]["report_schema_version"] == "1.2"
+    assert report["report_version"] == "1.3"
+    assert report["provenance"]["report_schema_version"] == "1.3"
 
 
 @pytest.mark.parametrize(

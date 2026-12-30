@@ -6,10 +6,11 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from amr_sentinel import __version__
+from amr_sentinel.assembly_interpretation import interpret_assembly_quality
 from amr_sentinel.amr_interpretation import load_knowledge_base
 
 
-REPORT_VERSION = "1.2"
+REPORT_VERSION = "1.3"
 
 
 def calculate_sha256(file_path):
@@ -29,6 +30,8 @@ def save_report(
     input_file,
     amr_result=None,
     assembly_quality_result=None,
+    *,
+    assembly_thresholds=None,
 ):
     input_path = Path(input_file)
 
@@ -49,6 +52,10 @@ def save_report(
 
     amr_result = amr_result or {}
     assembly_quality_result = assembly_quality_result or {}
+
+    assembly_interpretation = interpret_assembly_quality(
+        assembly_quality_result, thresholds=assembly_thresholds
+    )
 
     knowledge_base = load_knowledge_base()
 
@@ -90,6 +97,7 @@ def save_report(
         "genome_analysis": genome_result,
         "quality_control": qc_result,
         "assembly_quality": assembly_quality_result,
+        "assembly_interpretation": assembly_interpretation,
         "amr_detection": amr_result
     }
 
