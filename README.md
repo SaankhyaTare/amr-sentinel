@@ -261,6 +261,13 @@ These results demonstrate genomic determinant detection and assembly assessment,
 
 ---
 
+## Local report viewer
+
+Launch the read-only workspace with
+`python -m amr_sentinel.viewer`. Open a JSON report or the sample to inspect
+aggregate quality metrics and provenance. See
+[viewer documentation](docs/report_viewer.md) for options and limitations.
+
 ## Reports and Reproducibility
 
 AMR Sentinel generates structured JSON reports in the `reports/` directory.

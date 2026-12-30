@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AMR Sentinel · Report workspace</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 40 40">
+      <path d="M20 3 34 8v11c0 9-6 14-14 18C12 33 6 28 6 19V8z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="m11 20 5 0 3-8 4 15 3-7h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="upload" viewBox="0 0 24 24">
+      <path d="M12 16V4m-5 5 5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="file" viewBox="0 0 24 24">
+      <path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7m-7 4h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="chart" viewBox="0 0 24 24">
+      <path d="M4 20h16M7 17v-5m5 5V6m5 11V9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="shield" viewBox="0 0 24 24">
+      <path d="M12 3 20 6v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6zM8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+  <header class="topbar">
+    <div class="top-inner">
+      <div class="brand">
+        <span class="brand-mark"><svg><use href="#mark"/></svg></span>
+        <span><strong>AMR Sentinel</strong><small>Research workspace</small></span>
+      </div>
+      <span class="local-pill"><span class="dot"></span> Local session</span>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <div class="eyebrow"><span class="line"></span> REPORT WORKSPACE</div>
+      <h1>Report overview</h1>
+      <p>Inspect report quality and provenance in a private, local workspace.</p>
+    </section>
+    <section id="dropzone" class="dropzone" aria-label="Load a JSON report">
+      <div class="upload-icon"><svg><use href="#upload"/></svg></div>
+      <h2>Open a report</h2>
+      <p>Drop a JSON file here or choose one from your computer.</p>
+      <div class="actions">
+        <button id="choose" class="primary" type="button">Choose JSON file</button>
+        <button id="demo" class="secondary" type="button">View sample report <span aria-hidden="true">→</span></button>
+      </div>
+      <input id="file-input" type="file" accept=".json,application/json" hidden>
+      <small>JSON · up to 10 MB · processed locally</small>
+    </section>
+    <div id="message" role="status" aria-live="polite" class="message" hidden></div>
+    <section id="empty" class="empty-section">
+      <div class="section-head"><h2>Workspace features</h2><span>REPORT TOOLS</span></div>
+      <div class="feature-grid">
+        <article class="feature"><span class="feature-icon violet"><svg><use href="#chart"/></svg></span><h3>Quality overview</h3><p>Review aggregate assembly metrics and interpretation status.</p></article>
+        <article class="feature"><span class="feature-icon blue"><svg><use href="#file"/></svg></span><h3>Provenance</h3><p>Inspect report versions, timestamps and input checksums.</p></article>
+        <article class="feature"><span class="feature-icon teal"><svg><use href="#shield"/></svg></span><h3>Structure checks</h3><p>Validate the report envelope against supported schemas.</p></article>
+      </div>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="section-head"><h2>Report summary</h2><span id="report-badge" class="valid-badge">Structure valid</span></div>
+      <div id="metric-grid" class="metric-grid"></div>
+      <div class="detail-grid">
+        <article class="panel"><h3>Report details</h3><dl id="details"></dl></article>
+        <article class="panel"><h3>Provenance</h3><dl id="provenance"></dl></article>
+      </div>
+      <article class="panel notes"><h3>Quality notes</h3><ul id="notes"></ul></article>
+    </section>
+  </main>
+  <footer>AMR Sentinel <span>·</span> Local research viewer <span>·</span> Research use only</footer>
+</body>
+</html>
