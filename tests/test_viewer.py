@@ -32,6 +32,7 @@ def request(port, method, path, body=None, headers=None):
 
 @pytest.mark.parametrize("path,content_type", [
     ("/", "text/html"), ("/app.css", "text/css"), ("/app.js", "text/javascript"),
+    ("/workspace.mjs", "text/javascript"),
 ])
 def test_viewer_serves_only_local_assets(viewer, path, content_type):
     status, headers, body = request(viewer, "GET", path)
