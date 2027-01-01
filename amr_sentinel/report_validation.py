@@ -1,11 +1,12 @@
 """Validate the structure and provenance of AMR Sentinel JSON reports."""
 
 import argparse
-import json
 import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+
+from amr_sentinel.json_io import loads_strict
 
 
 SUPPORTED_VERSIONS = frozenset({"1.2", "1.3"})
@@ -131,11 +132,7 @@ def validate_report_file(path):
 
     File access and JSON parsing errors are raised to the caller.
     """
-    def reject_constant(value):
-        raise ValueError(f"Invalid JSON number: {value}")
-
-    with Path(path).open(encoding="utf-8") as handle:
-        return validate_report(json.load(handle, parse_constant=reject_constant))
+    return validate_report(loads_strict(Path(path).read_text(encoding="utf-8")))
 
 
 def main(argv=None):

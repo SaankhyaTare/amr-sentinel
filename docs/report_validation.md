@@ -22,3 +22,5 @@ Validation does not establish scientific accuracy, verify the input file
 checksum against disk, or assess individual findings. Unknown fields are
 permitted for forward-compatible metadata. Unsupported schema versions are
 reported explicitly.
+
+The file validator and viewer reject duplicate JSON keys, non-finite numbers and excessive nesting. These checks protect parsing and do not validate scientific content.

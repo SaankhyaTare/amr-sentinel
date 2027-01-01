@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from amr_sentinel.json_io import loads_strict
 from amr_sentinel.report_validation import validate_report
 
 ASSETS = Path(__file__).resolve().parent / "viewer_assets"
@@ -19,9 +20,6 @@ ROUTES = {
 }
 MAX_BYTES = 10 * 1024 * 1024
 
-
-def reject_constant(value):
-    raise ValueError(f"Invalid JSON number: {value}")
 
 
 class ViewerHandler(BaseHTTPRequestHandler):
@@ -82,8 +80,10 @@ class ViewerHandler(BaseHTTPRequestHandler):
             self.send_json(413, {"error": "Report exceeds the size limit or is empty."})
             return
         try:
-            report = json.loads(self.rfile.read(length).decode("utf-8"),
-                                parse_constant=reject_constant)
+            payload = self.rfile.read(length)
+            if len(payload) != length:
+                raise ValueError("Incomplete request body.")
+            report = loads_strict(payload.decode("utf-8"))
         except (UnicodeError, ValueError, RecursionError):
             self.send_json(400, {"error": "Invalid JSON report."})
             return

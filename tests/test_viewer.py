@@ -64,6 +64,8 @@ def test_validates_without_storing(viewer, tmp_path, monkeypatch):
 @pytest.mark.parametrize("body,headers,expected", [
     (b"{", {"Content-Type": "application/json"}, 400),
     (b"NaN", {"Content-Type": "application/json"}, 400),
+    (b'{"a": 1, "a": 2}', {"Content-Type": "application/json"}, 400),
+    (b'{"a": 1e999}', {"Content-Type": "application/json"}, 400),
     (b"{}", {"Content-Type": "text/plain"}, 415),
     (b"{}", {"Content-Type": "application/json", "Origin": "https://example.org"}, 403),
     (b"", {"Content-Type": "application/json", "Content-Length": str(MAX_BYTES + 1)}, 413),

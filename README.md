@@ -358,6 +358,8 @@ AMR Sentinel is not intended for clinical diagnostic use.
 
 ## Testing
 
+See [PREDICT architecture audit](docs/predict_architecture.md) and [development log](docs/PREDICT_DEVELOPMENT_LOG.md) for current scope.
+
 See [development checks](docs/development.md) and [research interpretation](docs/research_interpretation.md).
 
 Run the automated test suite from the repository root:
