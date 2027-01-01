@@ -1,6 +1,6 @@
 import {
   MAX_REPORT_BYTES, MAX_REPORTS, MAX_COMPARE, fingerprint, summarize, filterReports,
-  summaryCsv, readPreferences, writePreferences, historyStore, exampleReport,
+  summaryCsv, readPreferences, writePreferences, historyStore, exampleReport, reviewChecklist,
 } from "/workspace.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -96,7 +96,7 @@ function renderOverview() {
     stat("Reports", formatNumber(reports.length), "In workspace"),
     stat("Schemas", formatNumber(schemas), "Versions represented"),
     stat("QC complete", formatNumber(complete), "Interpretation status"),
-    stat("Review notes", formatNumber(review), "Reports with notes"),
+    stat("Reports with notes", formatNumber(review), "Review flags"),
   );
   const recent = $("recent");
   recent.replaceChildren();
@@ -188,6 +188,15 @@ function renderDetail() {
   notes.replaceChildren();
   for (const note of report.notes.length ? report.notes : ["No quality notes included."]) {
     notes.append(element("li", note));
+  }
+  const checklist = $("detail-checklist");
+  checklist.replaceChildren();
+  for (const item of reviewChecklist(report)) {
+    const row = element("li");
+    row.append(element("span", item.label),
+      element("span", item.recorded ? "Recorded" : "Not recorded",
+        "badge " + (item.recorded ? "completed" : "unavailable")));
+    checklist.append(row);
   }
 }
 function comparison() { return state.reports.filter((r) => state.selected.has(r.id)); }

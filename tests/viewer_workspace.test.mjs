@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  csvCell, exampleReport, filterReports, fingerprint, summarize, summaryCsv,
+  csvCell, exampleReport, filterReports, fingerprint, summarize, summaryCsv, reviewChecklist,
 } from "../amr_sentinel/viewer_assets/workspace.mjs";
 
 test("summary retains aggregate metadata and excludes original report contents", () => {
@@ -36,4 +36,14 @@ test("CSV escapes quotes and spreadsheet formulas", () => {
 test("fingerprints are stable and distinguish content", async () => {
   assert.equal(await fingerprint("a"), await fingerprint("a"));
   assert.notEqual(await fingerprint("a"), await fingerprint("b"));
+});
+
+test("documentation checklist distinguishes recorded metadata from verification", () => {
+  const report = exampleReport(0);
+  const summary = summarize(report, "example.json", "a".repeat(64));
+  const checklist = reviewChecklist(summary);
+  assert.equal(checklist.find((item) => item.label === "Input SHA-256 format").recorded, true);
+  assert.equal(checklist.find((item) => item.label === "AMRFinderPlus version").recorded, false);
+  assert.equal(reviewChecklist({...summary, checksum: "invalid"})
+    .find((item) => item.label === "Input SHA-256 format").recorded, false);
 });

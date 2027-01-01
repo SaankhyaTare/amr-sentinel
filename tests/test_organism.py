@@ -1,8 +1,10 @@
 from amr_sentinel.organism import identify_organism
 
 
-def test_identify_ecoli():
-    result = identify_organism("data/ecoli_k12.fasta")
+def test_identify_ecoli(tmp_path):
+    fasta = tmp_path / "synthetic.fasta"
+    fasta.write_text(">NC_000913.3\nATGC\n", encoding="utf-8")
+    result = identify_organism(fasta)
 
     assert result["identified"] is True
     assert result["organism"] == "Escherichia coli"

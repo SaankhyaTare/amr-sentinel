@@ -39,12 +39,30 @@ export function summarize(report, name, id) {
     notes: [...warnings.map((w) => w?.rationale), ...limitations]
       .filter((item) => typeof item === "string").slice(0, 30).map((item) => string(item)),
     sentinelVersion: string(p.amr_sentinel_version),
+    finderVersion: string(p.amrfinderplus.software_version),
     quastVersion: string(p.quast.version),
     quastStatus: string(p.quast.status),
     databaseVersion: string(p.amrfinderplus.database_version),
     knowledgeVersion: string(p.knowledge_base.version),
     checksum: string(p.input_file.sha256),
   };
+}
+
+// This checks whether metadata is recorded. It does not verify its accuracy.
+export function reviewChecklist(report) {
+  const recorded = (value) => typeof value === "string" && value.trim() &&
+    !["unavailable", "unknown", "not included"].includes(value.trim().toLowerCase());
+  const entries = [
+    ["Report schema", recorded(report.schema)],
+    ["Generated timestamp", recorded(report.generatedAt)],
+    ["Input SHA-256 format", typeof report.checksum === "string" && /^[a-f0-9]{64}$/i.test(report.checksum)],
+    ["Sentinel version", recorded(report.sentinelVersion)],
+    ["QUAST version", recorded(report.quastVersion)],
+    ["AMRFinderPlus version", recorded(report.finderVersion)],
+    ["Database version", recorded(report.databaseVersion)],
+    ["Knowledge base version", recorded(report.knowledgeVersion)],
+  ];
+  return entries.map(([label, present]) => ({label, recorded: Boolean(present)}));
 }
 
 export function filterReports(reports, query = "", status = "all", order = "newest") {

@@ -358,6 +358,8 @@ AMR Sentinel is not intended for clinical diagnostic use.
 
 ## Testing
 
+See [development checks](docs/development.md) and [research interpretation](docs/research_interpretation.md).
+
 Run the automated test suite from the repository root:
 
 ```bash

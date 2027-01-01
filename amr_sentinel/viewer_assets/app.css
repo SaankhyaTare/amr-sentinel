@@ -154,6 +154,10 @@ td { overflow-wrap: anywhere; }
 input[type="checkbox"] { accent-color: #6253d5; width: 17px; height: 17px; cursor: pointer; }
 .page-actions { margin: 15px 0 20px; }
 .notes { padding-left: 20px; margin: 0; color: var(--muted); line-height: 1.6; }
+.checklist-panel { margin-top: 16px; }
+.checklist-help { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.checklist { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.checklist li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 dl { margin: 0; }
 dl div { display: grid; grid-template-columns: minmax(90px, .8fr) minmax(0, 1.2fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 dt { color: var(--muted); font-size: 13px; }
@@ -188,6 +192,7 @@ dialog p { color: var(--muted); margin: 9px 0 18px; line-height: 1.5; }
   main { padding: 25px 16px 40px; }
 }
 @media (max-width: 540px) {
+  .checklist { grid-template-columns: 1fr; }
   .hero-content { width: 100%; }
   .hero-art, .crumb > span, .crumb > b { display: none; }
   .stat-grid { gap: 9px; }
