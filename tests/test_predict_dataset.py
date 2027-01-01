@@ -62,7 +62,7 @@ def test_validate_observation_requires_mic_unit_and_outcome():
     errors = validate_observation(
         _sample_obs(mic_value=None, mic_operator=None, phenotype=None)
     )
-    assert "missing_outcome:both_mic_and_phenotype_are_null" in errors
+    assert "missing_outcome:no_mic_disk_or_phenotype" in errors
 
 
 def test_validate_observations_deduplicates_and_flags_conflicts():

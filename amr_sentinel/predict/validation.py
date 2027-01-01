@@ -33,10 +33,17 @@ def validate_observation(record: dict[str, Any]) -> list[str]:
     mic_value = record.get("mic_value")
     mic_operator = record.get("mic_operator")
     mic_unit = record.get("mic_unit")
+    mic_ratio_raw = record.get("mic_ratio_raw")
+    disk_diffusion_mm = record.get("disk_diffusion_mm")
     phenotype = record.get("phenotype")
 
-    if mic_value is None and phenotype is None:
-        errors.append("missing_outcome:both_mic_and_phenotype_are_null")
+    if (
+        mic_value is None
+        and mic_ratio_raw is None
+        and disk_diffusion_mm is None
+        and phenotype is None
+    ):
+        errors.append("missing_outcome:no_mic_disk_or_phenotype")
 
     if mic_value is not None:
         if isinstance(mic_value, bool) or not isinstance(mic_value, (int, float)):
@@ -49,7 +56,7 @@ def validate_observation(record: dict[str, Any]) -> list[str]:
 
         if not _is_nonempty_str(mic_unit):
             errors.append("missing_or_empty:mic_unit")
-    elif mic_operator is not None:
+    elif mic_operator is not None and mic_ratio_raw is None:
         errors.append("unexpected_mic_operator_without_mic_value")
 
     if phenotype is not None and phenotype not in ALLOWED_PHENOTYPES:
@@ -58,10 +65,31 @@ def validate_observation(record: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _outcome_signature(record: dict[str, Any]) -> tuple[Any, ...]:
+    """Signature capturing the measured AST outcome (preserving censoring)."""
+    return (
+        record.get("phenotype"),
+        record.get("mic_operator"),
+        record.get("mic_value"),
+        record.get("mic_unit"),
+        record.get("mic_ratio_raw"),
+        record.get("disk_diffusion_mm"),
+    )
+
+
 def validate_observations(
     records: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Validate observations, remove duplicates, and flag conflicts.
+    """Validate observations, remove true duplicates, and flag conflicts.
+
+    Important scientific fix (Milestone 6):
+    Two rows sharing `(isolate_id, genome_accession, antibiotic, ast_method)`
+    are only treated as duplicates if their **measured outcome** (`phenotype`,
+    `mic_operator`, `mic_value`, `mic_unit`, `mic_ratio_raw`,
+    `disk_diffusion_mm`) also matches. Differing measurements for the same
+    isolate and antibiotic are preserved through Pass 1 and explicitly flagged
+    as `conflicting_ast_measurement` in Pass 2 so conflicts are never silently
+    collapsed into a single row.
 
     Returns:
         (valid_records, exclusion_log)
@@ -69,10 +97,10 @@ def validate_observations(
     valid: list[dict[str, Any]] = []
     exclusions: list[dict[str, Any]] = []
 
-    seen_exact: set[tuple[str, str, str, str]] = set()
+    seen_exact: set[tuple[Any, ...]] = set()
     by_isolate_drug: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
-    # Pass 1: per-record schema validation and exact deduplication.
+    # Pass 1: per-record schema validation and TRUE duplicate removal.
     candidates: list[dict[str, Any]] = []
     for index, record in enumerate(records):
         errors = validate_observation(record)
@@ -91,6 +119,7 @@ def validate_observations(
             record["genome_accession"].strip(),
             record["antibiotic"].strip().lower(),
             record["ast_method"].strip().lower(),
+            _outcome_signature(record),
         )
         if exact_key in seen_exact:
             exclusions.append(
@@ -108,18 +137,35 @@ def validate_observations(
         by_isolate_drug.setdefault(pair_key, []).append(record)
 
     # Pass 2: detect conflicting AST phenotypes or MICs for the same isolate+antibiotic.
-    conflicting_pairs: set[tuple[str, str]] = set()
+    conflicting_pairs: dict[tuple[str, str], list[str]] = {}
     for pair_key, group in by_isolate_drug.items():
         if len(group) < 2:
             continue
+        reasons: list[str] = []
         phenotypes = {r.get("phenotype") for r in group if r.get("phenotype") is not None}
         mics = {
             (r.get("mic_operator"), r.get("mic_value"), r.get("mic_unit"))
             for r in group
             if r.get("mic_value") is not None
         }
-        if len(phenotypes) > 1 or len(mics) > 1:
-            conflicting_pairs.add(pair_key)
+        combo_mics = {
+            (r.get("mic_operator"), r.get("mic_ratio_raw"), r.get("mic_unit"))
+            for r in group
+            if r.get("mic_ratio_raw") is not None
+        }
+        disks = {
+            r.get("disk_diffusion_mm")
+            for r in group
+            if r.get("disk_diffusion_mm") is not None
+        }
+        if len(phenotypes) > 1:
+            reasons.append("conflicting_ast_phenotype")
+        if len(mics) > 1 or len(combo_mics) > 1:
+            reasons.append("conflicting_mic_measurement")
+        if len(disks) > 1:
+            reasons.append("conflicting_disk_diffusion_measurement")
+        if reasons:
+            conflicting_pairs[pair_key] = ["conflicting_ast_measurement", *reasons]
 
     for record in candidates:
         pair_key = (record["isolate_id"].strip(), record["antibiotic"].strip().lower())
@@ -129,7 +175,7 @@ def validate_observations(
                     "observation_id": record["observation_id"],
                     "isolate_id": record["isolate_id"],
                     "antibiotic": record["antibiotic"],
-                    "reasons": ["conflicting_ast_measurement"],
+                    "reasons": conflicting_pairs[pair_key],
                 }
             )
             continue

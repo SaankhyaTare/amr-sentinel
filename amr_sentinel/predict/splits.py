@@ -1,10 +1,4 @@
-"""Leakage-resistant grouped splitting for bacterial genomic AST datasets.
-
-Randomly splitting individual isolate-antibiotic observations causes severe
-data leakage when multiple observations share the same isolate, replicate
-group, clonal lineage, or study batch. These utilities split strictly by group
-identifier so no group ever crosses between train and test partitions.
-"""
+"""Leakage-resistant grouped splitting for bacterial genomic AST datasets."""
 
 from __future__ import annotations
 
@@ -25,22 +19,7 @@ def grouped_train_test_split(
     test_fraction: float = 0.2,
     seed: int = 42,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
-    """Split records into train and test lists with zero shared group values.
-
-    Args:
-        records: List of observation dicts.
-        group_key: Field identifying the leakage boundary (e.g., `isolate_id`,
-            `replicate_group`, `lineage`, or `study_id`).
-        test_fraction: Target fraction of distinct groups to place in test (0 < f < 1).
-        seed: Integer seed controlling deterministic group ordering.
-
-    Returns:
-        (train_records, test_records, split_report)
-
-    Raises:
-        ValueError: If fewer than 2 distinct groups exist, test_fraction is invalid,
-            or any record is missing a non-empty group_key value.
-    """
+    """Split records into train and test lists with zero shared group values."""
     if not (0.0 < test_fraction < 1.0):
         raise ValueError(f"test_fraction must be between 0 and 1, got {test_fraction}")
     if not records:
@@ -88,6 +67,58 @@ def grouped_train_test_split(
         "group_overlap": len(train_group_ids & test_group_ids),
     }
     return train_records, test_records, report
+
+
+def grouped_kfold_splits(
+    records: list[dict[str, Any]],
+    *,
+    group_key: str = "isolate_id",
+    n_splits: int = 5,
+    seed: int = 42,
+) -> list[tuple[list[dict[str, Any]], list[dict[str, Any]]]]:
+    """Return deterministic grouped k-fold (train, val) splits with zero group overlap."""
+    if n_splits < 2:
+        raise ValueError(f"n_splits must be >= 2, got {n_splits}")
+    if not records:
+        raise ValueError("records must not be empty")
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for index, record in enumerate(records):
+        raw_group = record.get(group_key)
+        group_id = str(raw_group).strip() if raw_group is not None else ""
+        if not group_id:
+            raise ValueError(
+                f"Record at index {index} is missing non-empty group_key={group_key!r}"
+            )
+        groups.setdefault(group_id, []).append(record)
+
+    if len(groups) < n_splits:
+        raise ValueError(
+            f"Need at least {n_splits} distinct {group_key!r} groups for {n_splits}-fold CV, "
+            f"got {len(groups)}"
+        )
+
+    ordered_groups = sorted(
+        groups.keys(),
+        key=lambda gid: _stable_group_rank(gid, seed),
+    )
+
+    fold_groups: list[set[str]] = [set() for _ in range(n_splits)]
+    for idx, gid in enumerate(ordered_groups):
+        fold_groups[idx % n_splits].add(gid)
+
+    folds: list[tuple[list[dict[str, Any]], list[dict[str, Any]]]] = []
+    for fold_idx in range(n_splits):
+        val_gids = fold_groups[fold_idx]
+        train_recs = [
+            rec for gid in ordered_groups if gid not in val_gids for rec in groups[gid]
+        ]
+        val_recs = [
+            rec for gid in ordered_groups if gid in val_gids for rec in groups[gid]
+        ]
+        folds.append((train_recs, val_recs))
+
+    return folds
 
 
 def assert_no_group_leakage(

@@ -1,16 +1,9 @@
 """Reproducible metadata retrieval utility for AMR Sentinel PREDICT.
 
 Supports fetching small, bounded metadata snapshots from:
-  1. BV-BRC `genome_amr` RQL API (strictly filtered to `evidence="Laboratory Method"`).
+  1. BV-BRC `genome_amr` RQL API (strictly filtered to `evidence="Laboratory Method"`,
+     optionally filtered to a specific `--antibiotic`).
   2. NCBI E-utilities BioSample `esearch` summary for a BioProject with `antibiogram[filter]`.
-
-Design principles:
-- Uses only Python standard library so it works in any Python 3.10+ environment.
-- Preserves raw responses separately from normalized data.
-- Records retrieval date (UTC), source URL, HTTP status, byte size, and SHA-256 checksum.
-- Skips duplicate downloads unless --overwrite is explicitly specified.
-- Supports --dry-run to inspect the exact query URL without network access.
-- Fails loudly on HTTP/network errors and never fabricates empty placeholder datasets.
 """
 
 from __future__ import annotations
@@ -42,7 +35,12 @@ def calculate_sha256(file_path: Path) -> str:
     return digest.hexdigest()
 
 
-def build_bvbrc_url(taxon_id: int, limit: int) -> str:
+def build_bvbrc_url(
+    taxon_id: int,
+    limit: int,
+    *,
+    antibiotic: str | None = None,
+) -> str:
     """Build a bounded BV-BRC RQL URL filtered to laboratory AST evidence only."""
     if taxon_id <= 0:
         raise ValueError(f"taxon_id must be a positive integer, got {taxon_id}")
@@ -64,12 +62,16 @@ def build_bvbrc_url(taxon_id: int, limit: int) -> str:
             "evidence",
         ]
     )
+    filters = [f"eq(taxon_id,{taxon_id})", "eq(evidence,Laboratory%20Method)"]
+    if antibiotic and antibiotic.strip():
+        abx_encoded = urllib.parse.quote(antibiotic.strip().lower(), safe="")
+        filters.append(f"eq(antibiotic,{abx_encoded})")
+
     query = (
-        f"eq(taxon_id,{taxon_id})"
-        "&eq(evidence,Laboratory%20Method)"
-        f"&select({select_fields})"
-        f"&limit({limit})"
-        "&http_accept=application/json"
+        "&".join(filters)
+        + f"&select({select_fields})"
+        + f"&limit({limit})"
+        + "&http_accept=application/json"
     )
     return f"{BVBRC_GENOME_AMR_BASE}?{query}"
 
@@ -159,7 +161,6 @@ def fetch_to_file(
         append_retrieval_log(log_path, record)
         return record
 
-    # Validate JSON integrity before persisting.
     try:
         json.loads(payload.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -192,6 +193,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=int,
         default=573,
         help="NCBI taxon ID for BV-BRC queries (default: 573 = Klebsiella pneumoniae).",
+    )
+    parser.add_argument(
+        "--antibiotic",
+        type=str,
+        default=None,
+        help="Optional lowercase antibiotic filter for BV-BRC (e.g., meropenem).",
     )
     parser.add_argument(
         "--bioproject",
@@ -228,9 +235,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
 
     if args.source == "bvbrc_amr":
-        url = build_bvbrc_url(args.taxon_id, args.limit)
-        filename = f"bvbrc_genome_amr_taxon_{args.taxon_id}_limit_{args.limit}.json"
-        accession_or_filter = f"taxon_id={args.taxon_id},evidence=Laboratory Method"
+        url = build_bvbrc_url(args.taxon_id, args.limit, antibiotic=args.antibiotic)
+        abx_slug = f"_{args.antibiotic.strip().lower().replace('/', '_')}" if args.antibiotic else ""
+        filename = f"bvbrc_genome_amr_taxon_{args.taxon_id}{abx_slug}_limit_{args.limit}.json"
+        accession_or_filter = (
+            f"taxon_id={args.taxon_id},evidence=Laboratory Method"
+            + (f",antibiotic={args.antibiotic.strip().lower()}" if args.antibiotic else "")
+        )
     else:
         url = build_ncbi_biosample_url(args.bioproject, args.limit)
         filename = f"ncbi_biosample_antibiogram_{args.bioproject}_limit_{args.limit}.json"

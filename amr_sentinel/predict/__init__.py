@@ -22,9 +22,12 @@ from amr_sentinel.predict.features import (
 )
 from amr_sentinel.predict.splits import (
     assert_no_group_leakage,
+    grouped_kfold_splits,
     grouped_train_test_split,
 )
 from amr_sentinel.predict.evaluation import (
+    compute_auprc,
+    compute_auroc,
     evaluate_binary_classification,
     evaluate_mic_predictions,
 )
@@ -51,10 +54,13 @@ __all__ = [
     "assert_no_group_leakage",
     "build_normalized_dataset",
     "build_unavailable_prediction",
+    "compute_auprc",
+    "compute_auroc",
     "evaluate_binary_classification",
     "evaluate_mic_predictions",
     "extract_features_from_report",
     "find_compatible_model",
+    "grouped_kfold_splits",
     "grouped_train_test_split",
     "load_registry_index",
     "match_ast_to_genomes",
